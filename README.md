@@ -88,8 +88,8 @@ One file needs third-party packages: `modal_bandcamp_app.py`, and only when you 
 
 | Package | Minimum | What it does |
 | --- | --- | --- |
-| `modal` | 1.5.3 | Runs the bridge and its refresh schedule |
-| `fastapi[standard]` | 0.115.8 | Serves the feed endpoints |
+| `modal` | 1.6.4 | Runs the bridge and its refresh schedule |
+| `fastapi[standard]` | 0.165.0 | Serves the feed endpoints |
 
 Install them into their own virtual environment so the tool itself stays dependency-free:
 

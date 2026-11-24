@@ -14,8 +14,8 @@ dependencies = []
 
 [project.optional-dependencies]
 modal = [
-  "fastapi[standard]>=0.162.0",
-  "modal>=1.6.3",
+  "fastapi[standard]>=0.165.0",
+  "modal>=1.6.4",
 ]
 
 [project.scripts]
