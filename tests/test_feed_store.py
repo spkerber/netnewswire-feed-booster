@@ -120,5 +120,88 @@ class BandcampBandIdTests(unittest.TestCase):
         self.assertEqual(count, 2)
 
 
+
+def substack_source(**overrides) -> Source:
+    fields = {
+        "id": "shared-name",
+        "title": "Shared Name",
+        "feed_url": "https://sharedname.substack.com/feed",
+        "site_url": "https://sharedname.substack.com",
+        "kind": "substack",
+        "profiles": ["test-user"],
+        "groups": ["Substack"],
+    }
+    fields.update(overrides)
+    return Source(**fields)
+
+
+def youtube_source(**overrides) -> Source:
+    fields = {
+        "id": "shared-name",
+        "title": "Shared Name",
+        "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCsharedname",
+        "site_url": "https://www.youtube.com/channel/UCsharedname",
+        "kind": "youtube",
+        "profiles": ["test-user"],
+        "groups": ["YouTube"],
+    }
+    fields.update(overrides)
+    return Source(**fields)
+
+
+class SharedIdTests(unittest.TestCase):
+    def test_a_different_kind_with_the_same_id_is_added_beside_the_first(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            store = FeedStore(Path(tmp_dir) / "sources.json")
+            store.add_or_update(substack_source())
+            predicted = store.resolve_source_id(youtube_source())
+            added = store.add_or_update(youtube_source())
+            substack = store.source_by_id("shared-name")
+            youtube = store.source_by_id(added)
+
+        self.assertEqual(added, "shared-name-2")
+        self.assertEqual(predicted, added)
+        self.assertEqual(substack.kind, "substack")
+        self.assertEqual(substack.feed_url, "https://sharedname.substack.com/feed")
+        self.assertEqual(substack.groups, ["Substack"])
+        self.assertEqual(youtube.kind, "youtube")
+
+    def test_a_bulk_import_does_not_merge_a_different_kind_by_id(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            store = FeedStore(Path(tmp_dir) / "sources.json")
+            store.add_or_update(substack_source())
+            store.add_or_update_many([youtube_source()])
+            sources = {source.id: source for source in store.sources()}
+
+        self.assertEqual(set(sources), {"shared-name", "shared-name-2"})
+        self.assertEqual(sources["shared-name"].kind, "substack")
+        self.assertEqual(sources["shared-name-2"].kind, "youtube")
+
+    def test_the_same_kind_with_the_same_id_still_updates_in_place(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            store = FeedStore(Path(tmp_dir) / "sources.json")
+            store.add_or_update(substack_source())
+            moved = "https://sharedname.example.com/feed"
+            changed = store.add_or_update(substack_source(feed_url=moved, site_url="https://sharedname.example.com"))
+            store.add_or_update_many([substack_source(feed_url=moved, notes="Re-imported")])
+            sources = store.sources()
+
+        self.assertEqual(changed, "shared-name")
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0].feed_url, moved)
+        self.assertEqual(sources[0].notes, "Re-imported")
+
+    def test_a_matching_feed_url_still_merges_across_kinds(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            store = FeedStore(Path(tmp_dir) / "sources.json")
+            store.add_or_update(substack_source(id="imported", kind="website", groups=[]))
+            changed = store.add_or_update(substack_source())
+            sources = store.sources()
+
+        self.assertEqual(changed, "imported")
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0].kind, "substack")
+
+
 if __name__ == "__main__":
     unittest.main()

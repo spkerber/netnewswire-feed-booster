@@ -125,6 +125,37 @@ class CliTests(unittest.TestCase):
         self.assertTrue(source.id.startswith("source-"))
         self.assertNotIn("private-token", source.id)
 
+    def test_subscribe_youtube_keeps_a_substack_that_shares_its_title(self) -> None:
+        with TemporaryDirectory() as tmp_dir:
+            data_path = Path(tmp_dir) / "sources.json"
+            store = FeedStore(data_path)
+            store.add_or_update(
+                Source(
+                    id="shared-name",
+                    title="Shared Name",
+                    feed_url="https://sharedname.substack.com/feed",
+                    site_url="https://sharedname.substack.com",
+                    kind="substack",
+                    profiles=["test-user"],
+                    groups=["Substack"],
+                )
+            )
+            store.save()
+
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                main(["--data", str(data_path), "subscribe-youtube", "UCsharedname", "--title", "Shared Name", "--profile", "test-user"])
+
+            sources = {source.id: source for source in FeedStore(data_path).sources()}
+
+        self.assertEqual(set(sources), {"shared-name", "shared-name-2"})
+        self.assertEqual(sources["shared-name"].kind, "substack")
+        self.assertEqual(sources["shared-name"].feed_url, "https://sharedname.substack.com/feed")
+        self.assertEqual(sources["shared-name-2"].kind, "youtube")
+        self.assertEqual(
+            sources["shared-name-2"].feed_url,
+            "https://www.youtube.com/feeds/videos.xml?channel_id=UCsharedname",
+        )
+
     def test_source_specific_commands_default_to_the_adapter_folder(self) -> None:
         with TemporaryDirectory() as tmp_dir:
             data_path = Path(tmp_dir) / "sources.json"

@@ -241,7 +241,7 @@ class FeedStore:
             (
                 item
                 for item in sources
-                if item.id == source.id
+                if same_id_same_kind(item, source)
                 or item.feed_url == source.feed_url
                 or (
                     source.kind in ACCOUNT_IDENTITY_KINDS
@@ -316,8 +316,9 @@ class FeedStore:
             source.groups = normalize_groups_for_source(source)
             self._validate(source)
             account_key = (source.kind, canonical_url(source.site_url))
+            same_id = by_id.get(source.id)
             existing = (
-                by_id.get(source.id)
+                (same_id if same_id is not None and same_id_same_kind(same_id, source) else None)
                 or by_feed_url.get(source.feed_url)
                 or (by_account_site.get(account_key) if source.kind in ACCOUNT_IDENTITY_KINDS else None)
             )
@@ -421,6 +422,17 @@ class FeedStore:
             raise ValueError("Source title is required")
         if not source.feed_url:
             raise ValueError("Source feed_url is required")
+
+
+def same_id_same_kind(existing: Source, incoming: Source) -> bool:
+    """Whether a shared id alone makes `incoming` the same subscription as `existing`.
+
+    Ids are slugs of titles, so a YouTube channel and a Substack that share a
+    name also share an id. Matching on the id alone would quietly overwrite one
+    with the other. A shared id counts only between sources of the same kind;
+    a feed URL or account match still merges across kinds.
+    """
+    return existing.id == incoming.id and existing.kind == incoming.kind
 
 
 def unique_id(base_id: str, existing_ids: Iterable[str]) -> str:
